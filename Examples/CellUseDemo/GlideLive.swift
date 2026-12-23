@@ -122,10 +122,7 @@ private final class Events: NSObject, RTCDataChannelDelegate {
         let title = SessionActivity.alertTitle(for:preview.kind,hidden:hidden)
         let body = hidden ? "Open Skydive to read the reply." : preview.text
         Task {
-            let center = UNUserNotificationCenter.current()
-            let settings = await center.notificationSettings()
-            let status = settings.authorizationStatus
-            guard status == .authorized || status == .provisional else { return }
+            guard await NotificationAccess.allowed() else { return }
             let content = UNMutableNotificationContent()
             content.title = title
             content.body = body
@@ -136,7 +133,7 @@ private final class Events: NSObject, RTCDataChannelDelegate {
                 content:content,
                 trigger:nil
             )
-            try? await center.add(request)
+            try? await UNUserNotificationCenter.current().add(request)
         }
     }
 
@@ -477,6 +474,10 @@ private final class Events: NSObject, RTCDataChannelDelegate {
         run = Task {
             do {
                 guard await AVAudioApplication.requestRecordPermission() else { throw GlideError("Allow microphone access in Settings.") }
+                try Task.checkCancellation()
+                // Ask before connecting; replies need this when the Live Activity
+                // is unavailable. Declining doesn't block the session.
+                _ = await NotificationAccess.request()
                 try Task.checkCancellation()
                 try await connect(model,account)
             } catch { if generation == id { stop(error.localizedDescription, failure) } }

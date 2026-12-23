@@ -410,8 +410,8 @@ final class ProbeModel {
                 }
             }
             do {
-                let settings = await UNUserNotificationCenter.current().notificationSettings()
-                notificationsAvailable = settings.authorizationStatus == .authorized
+                // Ask before pairing shows a code, while Skydive is still in front.
+                notificationsAvailable = await NotificationAccess.request()
                 guard !Task.isCancelled else { return }
                 for try await event in client.pair(PairingRequest()) {
                     guard !Task.isCancelled, evidence.generation == generation else { return }
